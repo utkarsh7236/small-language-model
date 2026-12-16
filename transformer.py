@@ -9,6 +9,7 @@ batch_size = 16
 learning_rate = 0.5
 n_iterations = 500
 eval_interval = 100
+temperature = 0.8
 
 
 def encode(text, stoi):
@@ -188,7 +189,22 @@ def train(text):
     return p, stoi, chars
 
 
+def generate(prompt, n_tokens=200, temperature=temperature):
+    """Sample from the trained model using only the most recent context."""
+    if not prompt or temperature <= 0:
+        raise ValueError('Provide a nonempty prompt and positive temperature.')
+    tokens = encode(prompt, stoi).tolist()
+    for _ in range(n_tokens):
+        x = np.array([tokens[-context_length:]])
+        logits, _ = forward(x, params)
+        probs = softmax(logits[0, -1] / temperature)
+        tokens.append(sample_rng.choice(len(chars), p=probs))
+    return decode(tokens, chars)
+
+
 if __name__ == '__main__':
     gradient_check()
     text = Path(__file__).with_name('sample.txt').read_text(encoding='utf-8')
     params, stoi, chars = train(text)
+    sample_rng = np.random.default_rng(seed + 1)
+    print(generate('Spectral sirens'))
