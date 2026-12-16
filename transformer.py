@@ -1,15 +1,18 @@
+"""A character-level decoder with one attention head and explicit derivatives."""
+
 from pathlib import Path
 import numpy as np
 
 seed = 7236
-context_length = 32
+context_length = 320
 embedding_dim = 32
-hidden_dim = 64
-batch_size = 16
+hidden_dim = 640
+batch_size = 160
 learning_rate = 0.5
 n_iterations = 500
 eval_interval = 100
 temperature = 0.8
+text_file = None  # Defaults to sample.txt beside this script. Set a UTF-8 path to override.
 
 
 def encode(text, stoi):
@@ -178,15 +181,24 @@ def train(text):
     rng = np.random.default_rng(seed)
     p = initialize_parameters(rng, len(chars), context_length, embedding_dim, hidden_dim)
     print('Trainable parameters:', sum(w.size for w in p.values()))
-    for step in range(n_iterations):
+    fixed = [get_batch(part, rng) for part in (train_data, val_data)]
+    history = []
+    print(' step    train    valid   valid perplexity')
+    for step in range(n_iterations + 1):
+        if step % eval_interval == 0 or step == n_iterations:
+            tr, val = [cross_entropy(forward(x, p)[0], y)[0] for x, y in fixed]
+            history.append((step, tr, val))
+            print(f'{step:5}  {tr:7.4f}  {val:7.4f}  {np.exp(val):8.2f}')
+        if step == n_iterations:
+            break
         x, y = get_batch(train_data, rng)
         logits, cache = forward(x, p)
         loss, dlogits = cross_entropy(logits, y)
         grads = backward(dlogits, cache, p)
+        if not np.isfinite(loss) or not all(np.isfinite(g).all() for g in grads.values()):
+            raise FloatingPointError(f'Nonfinite loss or gradient at step {step}')
         update_parameters(p, grads)
-        if step % eval_interval == 0:
-            print(step, loss)
-    return p, stoi, chars
+    return p, stoi, chars, np.array(history)
 
 
 def generate(prompt, n_tokens=200, temperature=temperature):
@@ -203,8 +215,26 @@ def generate(prompt, n_tokens=200, temperature=temperature):
 
 
 if __name__ == '__main__':
+    import matplotlib.pyplot as plt
+
     gradient_check()
-    text = Path(__file__).with_name('sample.txt').read_text(encoding='utf-8')
-    params, stoi, chars = train(text)
+    path = Path(__file__).with_name('sample.txt') if text_file is None else Path(text_file)
+    text = path.read_text(encoding='utf-8')
+    params, stoi, chars, history = train(text)
     sample_rng = np.random.default_rng(seed + 1)
-    print(generate('Spectral sirens'))
+    prompts = ['The universe', 'Spectral Sirens is', 'Hubble parameter']
+    if text_file is not None:
+        prompts = [text[i:i+12] for i in (0, len(text)//3, 2*len(text)//3)]
+    for prompt, temp in zip(prompts, [0.5, temperature, 1.2]):
+        print(f'\nTemperature {temp}\n{generate(prompt, temperature=temp)}')
+
+    plt.plot(history[:, 0], history[:, 1], label='Training')
+    plt.plot(history[:, 0], history[:, 2], label='Validation')
+    plt.xlabel('Gradient steps')
+    plt.ylabel('Cross-entropy (nats per character)')
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig('loss.png')
+    if plt.get_backend().lower() != "agg":
+        plt.show()
+
