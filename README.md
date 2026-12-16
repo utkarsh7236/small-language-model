@@ -14,7 +14,10 @@ I use about 9,000 words from papers on [spectral sirens](https://arxiv.org/abs/2
 
 Each run starts from random weights and takes 3,000 Adam steps with 8 sequences per batch and a learning rate of 0.002. I use the weights with the lowest validation loss to generate three samples in `results.txt`.
 
-```sh
-python -m pip install numpy matplotlib
-python transformer.py
-```
+## Next steps
+
+I’ll explore these ideas in a separate repository.
+
+- [ ] Stack multiple decoder blocks, each with its own causal self-attention layer followed by a 64 → 128 → 64 MLP.
+- [ ] Add LayerNorm before each attention layer and MLP.
+- [ ] Compare validation loss for 1, 2 and 4 blocks using the same training and validation batches.

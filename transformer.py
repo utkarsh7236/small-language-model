@@ -82,7 +82,7 @@ def forward(tokens, p):
 def cross_entropy(logits, y):
     """Return mean negative log probability and its derivative w.r.t. logits."""
     s = logits.reshape(-1, logits.shape[-1])
-    s = s - s.max(axis=1, keepdims=True)
+    s = s - s.max(axis=1, keepdims=True) 
     target = np.arange(y.size), y.ravel()
     # Compute log probabilities before exponentiating to avoid log(0).
     log_probs = s - np.log(np.exp(s).sum(axis=1, keepdims=True))
