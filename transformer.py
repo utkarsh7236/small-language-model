@@ -4,14 +4,14 @@ from pathlib import Path
 import numpy as np
 
 seed = 7236
-context_length = 320
+context_length = 64
 embedding_dim = 32
-hidden_dim = 640
-batch_size = 160
-learning_rate = 0.5
-n_iterations = 500
+hidden_dim = 128
+batch_size = 16
+learning_rate = 0.003
+n_iterations = 10_000
 eval_interval = 100
-temperature = 0.8
+temperature = 0.5
 text_file = None  # Defaults to sample.txt beside this script. Set a UTF-8 path to override.
 
 
@@ -130,9 +130,15 @@ def backward(dlogits, cache, p):
     return grads
 
 
-def update_parameters(p, grads):
-    for name in p:
-        p[name] -= learning_rate * grads[name]
+def adam(p, grads, m, v, step):
+    """Update parameters in place. Bias correction assumes steps start at 1."""
+    beta1, beta2 = 0.9, 0.999
+    for name, g in grads.items():
+        m[name] = beta1 * m[name] + (1 - beta1) * g
+        v[name] = beta2 * v[name] + (1 - beta2) * g**2
+        m_hat = m[name] / (1 - beta1**step)
+        v_hat = v[name] / (1 - beta2**step)
+        p[name] -= learning_rate * m_hat / (np.sqrt(v_hat) + 1e-8)
         if not np.isfinite(p[name]).all():
             raise FloatingPointError(f"Nonfinite values in {name}")
 
@@ -182,11 +188,17 @@ def train(text):
     p = initialize_parameters(rng, len(chars), context_length, embedding_dim, hidden_dim)
     print('Trainable parameters:', sum(w.size for w in p.values()))
     fixed = [get_batch(part, rng) for part in (train_data, val_data)]
+    m = {name: np.zeros_like(w) for name, w in p.items()}
+    v = {name: np.zeros_like(w) for name, w in p.items()}
+    best_loss = np.inf
     history = []
     print(' step    train    valid   valid perplexity')
     for step in range(n_iterations + 1):
         if step % eval_interval == 0 or step == n_iterations:
             tr, val = [cross_entropy(forward(x, p)[0], y)[0] for x, y in fixed]
+            if val < best_loss:
+                best_loss, best_step = val, step
+                best = {name: w.copy() for name, w in p.items()}
             history.append((step, tr, val))
             print(f'{step:5}  {tr:7.4f}  {val:7.4f}  {np.exp(val):8.2f}')
         if step == n_iterations:
@@ -197,8 +209,9 @@ def train(text):
         grads = backward(dlogits, cache, p)
         if not np.isfinite(loss) or not all(np.isfinite(g).all() for g in grads.values()):
             raise FloatingPointError(f'Nonfinite loss or gradient at step {step}')
-        update_parameters(p, grads)
-    return p, stoi, chars, np.array(history)
+        adam(p, grads, m, v, step + 1)
+    print(f'Lowest validation loss at step {best_step}: {best_loss:.4f}')
+    return best, stoi, chars, np.array(history)
 
 
 def generate(prompt, n_tokens=200, temperature=temperature):
@@ -222,10 +235,10 @@ if __name__ == '__main__':
     text = path.read_text(encoding='utf-8')
     params, stoi, chars, history = train(text)
     sample_rng = np.random.default_rng(seed + 1)
-    prompts = ['The universe', 'Spectral Sirens is', 'Hubble parameter']
+    prompts = ['The observation of gravitational waves', 'Spectral sirens', 'Hubble parameter']
     if text_file is not None:
         prompts = [text[i:i+12] for i in (0, len(text)//3, 2*len(text)//3)]
-    for prompt, temp in zip(prompts, [0.5, temperature, 1.2]):
+    for prompt, temp in zip(prompts, [temperature, 0.8, 1.2]):
         print(f'\nTemperature {temp}\n{generate(prompt, temperature=temp)}')
 
     plt.plot(history[:, 0], history[:, 1], label='Training')
