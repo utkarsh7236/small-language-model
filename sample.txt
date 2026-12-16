@@ -1,0 +1,53 @@
+The observation of gravitational waves (GWs) from compact binary coalescences (CBCs) observed with the advanced LIGO, Virgo, and KAGRA (LVK) detectors provide a new window onto many astrophysical and cosmological phenomena.
+Many authors have proposed various methods to use CBCs as tracers of the Hubble relation. While the specific approaches vary, they all involve obtaining simultaneous estimates of both the luminosity distance (D_L) and redshift (z) for a set of sources.
+These estimates are then used to fit the Hubble relation H(z), allowing us to extract key cosmological parameters.
+
+Several electromagnetic (EM) approaches operate in this way; these include Hubble's original observations, recent catalogues of cepheids, the tip of the red-giant branch and the J-region asymptotic giant branch.
+Often, with EM measurements, it is possible to precisely measure z, but more difficult to estimate D_L.
+Indeed, much of the discussion in the literature focuses on different ways to calibrate the local distance ladder and thereby improve estimates of D_L.
+
+Conversely, GW observations of CBCs can directly constrain D_L independently of the distance ladder and without relying on other observations.
+However, it is much more difficult to reliably estimate z for GW sources.
+In General Relativity (GR), vacuum solutions to the Einstein field equations do not automatically contain a fixed scale (like the known rest-frame frequencies of atomic and molecular lines in EM observations) that can be used to measure z.
+As such, it is relatively easy to measure D_L with GW observations, and many approaches in GW cosmology focus on different ways of obtaining estimates of z.
+
+Several of the most common approaches rely on EM data to obtain z.
+Bright sirens use observations of EM counterparts for individual events to measure z through an association with a host galaxy.
+Dark sirens instead do not rely on the identification of an EM counterpart for individual events but rather probabilistically associate CBCs with catalogues of potential host galaxies.
+In both cases, EM observations effectively serve as a separate source of information about z for individual events.
+
+However, by considering a catalogue of CBCs, information about z can be inferred from GW data alone.
+That is, GW cosmology does not need to rely on EM data. 
+Several approaches have been proposed.
+In general, they rely on identifying an observable feature of individual CBC systems that correlates with the source-frame mass (m_s).
+Measurement of that parameter then provides information about m_s, and the GW data directly constrains the detector-frame (or redshifted) mass: m_d = (1+z) m_s.
+Joint constraints on m_d and m_s thereby provide an estimate for z.
+
+We focus on spectral sirens, in which features in the distribution of source-frame masses inferred from a catalogue of CBCs provide additional information about m_s for individual events.
+This approach has been studied in several contexts, including for binary neutron star (BNS) and binary black hole (BBH) systems with current and proposed GW detectors.
+
+Typically, authors assume the presence of a feature in the source-frame mass distribution, like a narrow peak or a rapid fall-off, which then induces a tell-tale pattern in the joint distribution of detector-frame masses and luminosity distance.
+
+The efficacy of spectral sirens has been simulated by many authors, but several questions remain.
+While the method may work in simulated universes, we wish to study its prospects with real observations.
+As such, we study
+
+- whether there are useful features in the source-frame mass distribution consistently inferred with different mass models,
+- which of these features (if any) carry the most information about H(z),
+- whether multiple features correlate equally and independently with H(z) or if most of the information is associated with a single feature.
+
+Since a potential weakness of spectral sirens is the unknown astrophysical evolution of the source-frame mass with time, the last point is of particular interest.
+That is, if the distribution of m_s is not independent of z, then correlations between m_d and z may not be due to the universe's expansion, but instead simply associated with stellar astrophysics (e.g., changes in binary evolution).
+However, if the source-frame mass distribution contains multiple features across mass scales, it is improbable that the same astrophysical processes would affect all of them identically, whereas cosmological effects would.
+Put differently, stellar evolution operates differently at different mass scales but cosmology redshifts all GWs in the same way. 
+Therefore, if multiple features in the source-frame mass distribution separately correlate with H_0, then it is likely we will be able to break the degeneracy between astrophysical evolution of the source-frame mass distribution and H(z).
+Our work shows that the source-frame mass distribution inferred from real (observed) GW data has multiple such features.
+
+We begin by outlining our methodology and the observations used in Sec. 2.
+We examine the behaviour of several different models of the source-frame mass distribution, each of which is described in Sec. 2.1 (see also Appendix B).
+Sec. 3 briefly discusses conclusions from the joint posteriors obtained by simultaneously inferring a ΛCDM cosmology and our mass distribution before Sec. 4 examines how different features within the mass distribution encode information about H_0.
+We identify which parameters correlate most strongly with H_0, explore which types of behaviours lead to stronger correlations, and introduce several model-independent summary statistics.
+Interestingly, the summary statistics can encode cosmological information even better than individual model parameters.
+We show that current data supports the presence of local overdensities ("peaks") in the source-frame mass distribution near ≈ 9 M☉ and ≈ 32 M☉ along with a "roll-off" near ≈ 46 M☉ and that all of these features correlate with H_0.
+Sec. 5 then investigates whether these features are independent. We show that their correlations are predominantly driven by their independent correlations with H_0 which is essential for a robust spectral siren constraint.
+We conclude in Sec. 6.
