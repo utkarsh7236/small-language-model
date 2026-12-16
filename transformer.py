@@ -5,6 +5,9 @@ seed = 7236
 context_length = 32
 embedding_dim = 32
 batch_size = 16
+learning_rate = 0.5
+n_iterations = 500
+eval_interval = 100
 
 
 def encode(text, stoi):
@@ -56,17 +59,67 @@ def forward(tokens, p):
     return x @ p['W_out'], (tokens, x)
 
 
-text = Path(__file__).with_name('sample.txt').read_text(encoding='utf-8')
-chars = sorted(set(text))
-stoi = {c: i for i, c in enumerate(chars)}
-data = encode(text, stoi)
-assert decode(data, chars) == text
-split = int(0.9 * len(data))
-train_data, val_data = data[:split], data[split:]
-rng = np.random.default_rng(seed)
-x, y = get_batch(train_data, rng)
-p = initialize_parameters(rng, len(chars), context_length, embedding_dim)
-logits, _ = forward(x, p)
-probs = softmax(logits)
-print(decode(x[0], chars))
-print(decode(probs[0].argmax(axis=1), chars))
+def cross_entropy(logits, y):
+    """Return mean negative log probability and its derivative w.r.t. logits."""
+    s = logits.reshape(-1, logits.shape[-1])
+    s = s - s.max(axis=1, keepdims=True)
+    target = np.arange(y.size), y.ravel()
+    # Compute log probabilities before exponentiating to avoid log(0).
+    log_probs = s - np.log(np.exp(s).sum(axis=1, keepdims=True))
+    loss = -log_probs[target].mean()
+    ds = np.exp(log_probs)
+    ds[target] -= 1  # softmax minus one-hot targets
+    return loss, ds.reshape(logits.shape) / y.size
+
+
+def backward(dlogits, cache, p):
+    tokens, x = cache
+    grads = {}
+
+    def outer_sum(left, right):
+        # Sum outer products over all batch and time indices.
+        return left.reshape(-1, left.shape[-1]).T @ right.reshape(-1, right.shape[-1])
+
+    grads['W_out'] = outer_sum(x, dlogits)
+    dx = dlogits @ p['W_out'].T
+
+    grads['E'] = np.zeros_like(p['E'])
+    np.add.at(grads['E'], tokens, dx)  # Repeated indices must accumulate.
+    grads['P'] = np.zeros_like(p['P'])
+    grads['P'][:tokens.shape[1]] = dx.sum(axis=0)
+    return grads
+
+
+def update_parameters(p, grads):
+    for name in p:
+        p[name] -= learning_rate * grads[name]
+        if not np.isfinite(p[name]).all():
+            raise FloatingPointError(f"Nonfinite values in {name}")
+
+
+def train(text):
+    chars = sorted(set(text))
+    stoi = {c: i for i, c in enumerate(chars)}
+    data = encode(text, stoi)
+    split = int(0.9 * len(data))
+    train_data, val_data = data[:split], data[split:]
+    if min(len(train_data), len(val_data)) <= context_length:
+        raise ValueError("Each split needs at least context_length + 1 characters.")
+
+    rng = np.random.default_rng(seed)
+    p = initialize_parameters(rng, len(chars), context_length, embedding_dim)
+    print('Trainable parameters:', sum(w.size for w in p.values()))
+    for step in range(n_iterations):
+        x, y = get_batch(train_data, rng)
+        logits, cache = forward(x, p)
+        loss, dlogits = cross_entropy(logits, y)
+        grads = backward(dlogits, cache, p)
+        update_parameters(p, grads)
+        if step % eval_interval == 0:
+            print(step, loss)
+    return p, stoi, chars
+
+
+if __name__ == '__main__':
+    text = Path(__file__).with_name('sample.txt').read_text(encoding='utf-8')
+    params, stoi, chars = train(text)
