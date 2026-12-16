@@ -133,6 +133,38 @@ def update_parameters(p, grads):
             raise FloatingPointError(f"Nonfinite values in {name}")
 
 
+def gradient_check():
+    """Compare every derivative on a tiny repeated-character batch."""
+    p = initialize_parameters(np.random.default_rng(7), 4, 4, 3, 5)
+    tokens = np.array([[0, 1, 0, 2], [3, 2, 1, 1]])
+    y = np.array([[1, 0, 2, 3], [2, 1, 1, 0]])
+    logits, cache = forward(tokens, p)
+    grads = backward(cross_entropy(logits, y)[1], cache, p)
+    eps = 1e-5
+    for name, w in p.items():
+        numeric = np.empty_like(w)
+        for i in np.ndindex(w.shape):
+            original = w[i]
+            w[i] = original + eps
+            plus = cross_entropy(forward(tokens, p)[0], y)[0]
+            w[i] = original - eps
+            minus = cross_entropy(forward(tokens, p)[0], y)[0]
+            w[i] = original
+            numeric[i] = (plus - minus) / (2 * eps)
+        g = grads[name]
+        error = np.linalg.norm(g - numeric) / (np.linalg.norm(g) + np.linalg.norm(numeric))
+        print(f'{name:5} relative gradient error {error:.3e}')
+        if not (error < 1e-5 and np.linalg.norm(g) > 0):
+            raise ArithmeticError(f'Gradient check failed for {name}')
+
+    for t in range(1, tokens.shape[1]):
+        changed = tokens.copy()
+        changed[:, t:] = (changed[:, t:] + 1) % 4
+        np.testing.assert_allclose(forward(changed, p)[0][:, :t], logits[:, :t],
+                                   atol=1e-12, rtol=0)
+    print('Causality check passed')
+
+
 def train(text):
     chars = sorted(set(text))
     stoi = {c: i for i, c in enumerate(chars)}
@@ -157,5 +189,6 @@ def train(text):
 
 
 if __name__ == '__main__':
+    gradient_check()
     text = Path(__file__).with_name('sample.txt').read_text(encoding='utf-8')
     params, stoi, chars = train(text)
