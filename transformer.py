@@ -36,6 +36,8 @@ def initialize_parameters(rng, vocab_size, T, d):
 
     return dict(E=rng.normal(0, 0.2, (vocab_size, d)),
                 P=rng.normal(0, 0.02, (T, d)),
+                W_q=matrix(d, d), W_k=matrix(d, d), W_v=matrix(d, d),
+                W_o=matrix(d, d),
                 W_out=matrix(d, vocab_size))
 
 
@@ -56,7 +58,17 @@ def forward(tokens, p):
     """
     T = tokens.shape[1]
     x = p['E'][tokens] + p['P'][:T]  # (B, T, d)
-    return x @ p['W_out'], (tokens, x)
+    q = x @ p['W_q']
+    k = x @ p['W_k']
+    v = x @ p['W_v']
+
+    scores = q @ k.swapaxes(1, 2) / np.sqrt(q.shape[-1])  # (B, T, T)
+    mask = np.triu(np.full((T, T), -np.inf), k=1)
+    a = softmax(scores + mask)
+    u = a @ v
+    h = x + u @ p['W_o']
+
+    return h @ p['W_out'], (tokens, x, q, k, v, a, u, h)
 
 
 def cross_entropy(logits, y):
@@ -73,15 +85,30 @@ def cross_entropy(logits, y):
 
 
 def backward(dlogits, cache, p):
-    tokens, x = cache
+    tokens, x, q, k, v, a, u, h = cache
     grads = {}
 
     def outer_sum(left, right):
         # Sum outer products over all batch and time indices.
         return left.reshape(-1, left.shape[-1]).T @ right.reshape(-1, right.shape[-1])
 
-    grads['W_out'] = outer_sum(x, dlogits)
-    dx = dlogits @ p['W_out'].T
+    grads['W_out'] = outer_sum(h, dlogits)
+    dh = dlogits @ p['W_out'].T
+
+    grads['W_o'] = outer_sum(u, dh)
+    du = dh @ p['W_o'].T
+    da = du @ v.swapaxes(1, 2)
+    dv = a.swapaxes(1, 2) @ du
+    # Each softmax row has Jacobian diag(a) - a a^T. Masked entries stay zero.
+    ds = a * (da - (da * a).sum(axis=-1, keepdims=True))
+    ds /= np.sqrt(q.shape[-1])
+    dq = ds @ k
+    dk = ds.swapaxes(1, 2) @ q
+
+    dx = dh.copy()  # Identity path through the first residual connection.
+    for name, derivative in [('W_q', dq), ('W_k', dk), ('W_v', dv)]:
+        grads[name] = outer_sum(x, derivative)
+        dx += derivative @ p[name].T
 
     grads['E'] = np.zeros_like(p['E'])
     np.add.at(grads['E'], tokens, dx)  # Repeated indices must accumulate.
