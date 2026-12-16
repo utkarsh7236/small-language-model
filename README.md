@@ -1,18 +1,18 @@
-# Building a small language model from scratch
+# Building a 43K-parameter language model from scratch
 
-I’m building a small language model (SLM) from scratch to see how much I can get it to learn from a thousand words on my CPU. I want to be able to follow every parameter update, so I wrote both the forward and backward passes in NumPy.
+I’m building a **43K-parameter, decoder-only Transformer language model** on my CPU to see how much it can learn from three of my papers. I wanted to follow every parameter update, so I wrote the forward and backward passes in NumPy.
 
-## Where the parameters go
+## The model
 
-With the 71 characters in `sample.txt`, the model has **18,880 trainable parameters**. The feedforward network accounts for 8,192 of them.
+It predicts the next character from the previous 10. Each character gets a 64-dimensional embedding and a learned position embedding. A single decoder block combines one causal attention head with a 64 → 128 → 64 feedforward network using tanh. Both have residual connections.
 
-The model takes up to 64 characters at a time. It adds learned positional embeddings to 32-dimensional character embeddings, then passes them through one decoder block with a single causal attention head and a 32 → 128 → 32 feedforward network with tanh. Both have residual connections.
+With 77 distinct characters in `sample.txt`, the model has **43,264 trainable parameters**. The attention and feedforward layers each account for 16,384.
 
 ## Training
 
-I’m starting with the introduction to [my paper on spectral sirens](https://arxiv.org/abs/2410.07416). I hold out the last 10% to see when the model starts overfitting.
+I use about 9,000 words from papers on [spectral sirens](https://arxiv.org/abs/2410.07416), [compact binary classification](https://arxiv.org/abs/2511.19393v2) and [neutron star oscillations](https://arxiv.org/abs/2410.16689). I hold out the last 10% to track overfitting.
 
-Each run starts from random weights and uses 10,000 Adam updates with 16 sequences per batch and a learning rate of 0.003. I sample from the weights with the lowest validation loss.
+Each run starts from random weights and takes 3,000 Adam steps with 8 sequences per batch and a learning rate of 0.002. I use the weights with the lowest validation loss to generate three samples in `results.txt`.
 
 ```sh
 python -m pip install numpy matplotlib

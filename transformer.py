@@ -4,14 +4,14 @@ from pathlib import Path
 import numpy as np
 
 seed = 7236
-context_length = 64
-embedding_dim = 32
+context_length = 10
+embedding_dim = 64
 hidden_dim = 128
-batch_size = 16
-learning_rate = 0.003
-n_iterations = 10_000
-eval_interval = 100
-temperature = 0.5
+batch_size = 8
+learning_rate = 0.002
+n_iterations = 5_000
+eval_interval = 50
+temperature = 0.3
 text_file = None  # Defaults to sample.txt beside this script. Set a UTF-8 path to override.
 
 
@@ -238,8 +238,12 @@ if __name__ == '__main__':
     prompts = ['The observation of gravitational waves', 'Spectral sirens', 'Hubble parameter']
     if text_file is not None:
         prompts = [text[i:i+12] for i in (0, len(text)//3, 2*len(text)//3)]
+    samples = []
     for prompt, temp in zip(prompts, [temperature, 0.8, 1.2]):
-        print(f'\nTemperature {temp}\n{generate(prompt, temperature=temp)}')
+        samples.append(f'Temperature {temp}\n{generate(prompt, temperature=temp)}')
+    results = '\n\n'.join(samples)
+    print(results)
+    Path('results.txt').write_text(results + '\n', encoding='utf-8')
 
     plt.plot(history[:, 0], history[:, 1], label='Training')
     plt.plot(history[:, 0], history[:, 2], label='Validation')
