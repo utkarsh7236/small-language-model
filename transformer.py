@@ -4,6 +4,7 @@ import numpy as np
 seed = 7236
 context_length = 32
 embedding_dim = 32
+hidden_dim = 64
 batch_size = 16
 learning_rate = 0.5
 n_iterations = 500
@@ -29,7 +30,7 @@ def get_batch(data, rng):
     return windows[:, :-1], windows[:, 1:]
 
 
-def initialize_parameters(rng, vocab_size, T, d):
+def initialize_parameters(rng, vocab_size, T, d, h):
     """Initialize embeddings and scale linear maps by inverse sqrt(fan-in)."""
     def matrix(m, n):
         return rng.standard_normal((m, n)) / np.sqrt(m)
@@ -37,7 +38,7 @@ def initialize_parameters(rng, vocab_size, T, d):
     return dict(E=rng.normal(0, 0.2, (vocab_size, d)),
                 P=rng.normal(0, 0.02, (T, d)),
                 W_q=matrix(d, d), W_k=matrix(d, d), W_v=matrix(d, d),
-                W_o=matrix(d, d),
+                W_o=matrix(d, d), W_1=matrix(d, h), W_2=matrix(h, d),
                 W_out=matrix(d, vocab_size))
 
 
@@ -68,7 +69,10 @@ def forward(tokens, p):
     u = a @ v
     h = x + u @ p['W_o']
 
-    return h @ p['W_out'], (tokens, x, q, k, v, a, u, h)
+    z = np.tanh(h @ p['W_1'])
+    f = h + z @ p['W_2']
+    logits = f @ p['W_out']  # (B, T, vocabulary)
+    return logits, (tokens, x, q, k, v, a, u, h, z, f)
 
 
 def cross_entropy(logits, y):
@@ -85,15 +89,20 @@ def cross_entropy(logits, y):
 
 
 def backward(dlogits, cache, p):
-    tokens, x, q, k, v, a, u, h = cache
+    """Propagate the mean loss gradient back through both residual branches."""
+    tokens, x, q, k, v, a, u, h, z, f = cache
     grads = {}
 
     def outer_sum(left, right):
         # Sum outer products over all batch and time indices.
         return left.reshape(-1, left.shape[-1]).T @ right.reshape(-1, right.shape[-1])
 
-    grads['W_out'] = outer_sum(h, dlogits)
-    dh = dlogits @ p['W_out'].T
+    grads['W_out'] = outer_sum(f, dlogits)
+    df = dlogits @ p['W_out'].T
+    grads['W_2'] = outer_sum(z, df)
+    dz_in = (df @ p['W_2'].T) * (1 - z**2)
+    grads['W_1'] = outer_sum(h, dz_in)
+    dh = df + dz_in @ p['W_1'].T
 
     grads['W_o'] = outer_sum(u, dh)
     du = dh @ p['W_o'].T
@@ -134,7 +143,7 @@ def train(text):
         raise ValueError("Each split needs at least context_length + 1 characters.")
 
     rng = np.random.default_rng(seed)
-    p = initialize_parameters(rng, len(chars), context_length, embedding_dim)
+    p = initialize_parameters(rng, len(chars), context_length, embedding_dim, hidden_dim)
     print('Trainable parameters:', sum(w.size for w in p.values()))
     for step in range(n_iterations):
         x, y = get_batch(train_data, rng)
