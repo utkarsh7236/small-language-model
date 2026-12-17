@@ -1,6 +1,6 @@
 # Building a 43K-parameter language model from scratch
 
-I’m building a **43K-parameter, decoder-only Transformer language model** on my CPU to see how much it can learn from three of my papers. I wanted to follow every parameter update, so I wrote the forward and backward passes in NumPy.
+I’m building a **43K parameter, decoder only Transformer language model** on my CPU to see how much it can learn from three of my papers. I wanted to follow every parameter update, so I wrote the forward and backward passes in NumPy.
 
 ## The model
 
